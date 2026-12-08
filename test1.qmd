@@ -37,7 +37,7 @@ format:
 ```{ojs}
 //| echo: false
 // Plot and slider limit: the curve is drawn from -LIM to LIM
-LIM = 3.5
+LIM = 4
 
 // Plot width as a percentage of the page width (100 = full width)
 PLOT_WIDTH = 90
