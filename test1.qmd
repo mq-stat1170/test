@@ -1,5 +1,5 @@
 ---
-title: "Normal areas"
+pagetitle: "Normal areas"
 format:
   html:
     theme: cosmo
@@ -10,6 +10,15 @@ format:
         <meta name="robots" content="noindex, nofollow">
         <style>
           body { max-width: 480px; margin: 0 auto; padding: 12px; font-size: 16px; }
+
+          /* Header: logo, unit name, then the title */
+          .brand { display: flex; flex-direction: column;
+                   align-items: flex-start;      /* change to flex-end for the top right */
+                   margin-bottom: 6px; }
+          .brand .logo { width: 150px; height: auto; display: block; }
+          .brand .unit { font-style: italic; font-size: 0.95rem; color: #555; margin-top: 2px; }
+          .app-title { font-size: 1.9rem; font-weight: 700; margin: 10px 0 12px; line-height: 1.15; }
+
           .readout { display: flex; gap: 8px; background: #f4f6f8;
                      border-radius: 10px; padding: 10px; text-align: center; }
           .readout div { flex: 1; }
@@ -32,12 +41,19 @@ format:
         </style>
 ---
 
+<div class="brand">
+  <img class="logo" src="MQ_INT_HOR_RGB_POS.png" alt="Macquarie University logo">
+  <div class="unit">STAT1170: Introductory Statistics</div>
+</div>
+
+<h1 class="app-title">Normal areas</h1>
+
 **Predict first:** how much of the curve is shaded? Drag the red dots, discuss, then tap *Show exact probability*.
 
 ```{ojs}
 //| echo: false
 // Plot and slider limit: the curve is drawn from -LIM to LIM
-LIM = 4
+LIM = 3.5
 
 // Plot width as a percentage of the page width (100 = full width)
 PLOT_WIDTH = 90
@@ -174,4 +190,4 @@ viewof reveal = Inputs.toggle({label: "Show exact probability", value: false})
 
 <small>The curve is the standard normal (mean 0, standard deviation 1). The total area under it is 1.</small>
 
-<small style="color:#888">Version 5</small>
+<small style="color:#888">Version 6</small>
