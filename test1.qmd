@@ -1,0 +1,177 @@
+---
+title: "Normal areas"
+format:
+  html:
+    theme: cosmo
+    toc: false
+    embed-resources: true
+    include-in-header:
+      text: |
+        <meta name="robots" content="noindex, nofollow">
+        <style>
+          body { max-width: 480px; margin: 0 auto; padding: 12px; font-size: 16px; }
+          .readout { display: flex; gap: 8px; background: #f4f6f8;
+                     border-radius: 10px; padding: 10px; text-align: center; }
+          .readout div { flex: 1; }
+          .readout b { display: block; font-size: 1.6rem; }
+          svg text { font-family: inherit; }
+
+          /* Native slider laid over the plot: transparent track, red round thumb */
+          .zslider { position: absolute; height: 34px; margin: 0; padding: 0;
+                     background: transparent; -webkit-appearance: none; appearance: none;
+                     pointer-events: none; }
+          .zslider::-webkit-slider-runnable-track { background: transparent; height: 34px; border: 0; }
+          .zslider::-moz-range-track { background: transparent; height: 34px; border: 0; }
+          .zslider::-webkit-slider-thumb { -webkit-appearance: none; appearance: none;
+                     pointer-events: auto; width: 34px; height: 34px; border-radius: 50%;
+                     background: #c53030; border: 3px solid #fff; box-sizing: border-box;
+                     box-shadow: 0 0 0 1px #c53030; cursor: grab; }
+          .zslider::-moz-range-thumb { pointer-events: auto; width: 34px; height: 34px;
+                     border-radius: 50%; background: #c53030; border: 3px solid #fff;
+                     box-sizing: border-box; cursor: grab; }
+        </style>
+---
+
+**Predict first:** how much of the curve is shaded? Drag the red dots, discuss, then tap *Show exact probability*.
+
+```{ojs}
+//| echo: false
+// Plot and slider limit: the curve is drawn from -LIM to LIM
+LIM = 3.5
+
+// Plot width as a percentage of the page width (100 = full width)
+PLOT_WIDTH = 90
+
+// Standard normal density and CDF (Abramowitz & Stegun 7.1.26; error < 1.5e-7)
+dens = z => Math.exp(-z * z / 2) / Math.sqrt(2 * Math.PI)
+
+Phi = z => {
+  const x = Math.abs(z) / Math.SQRT2;
+  const t = 1 / (1 + 0.3275911 * x);
+  const poly = ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t;
+  const erf = 1 - poly * Math.exp(-x * x);
+  return z >= 0 ? 0.5 * (1 + erf) : 0.5 * (1 - erf);
+}
+
+fmt   = x => (+x.toFixed(2)).toString()
+curve = d3.range(-LIM, LIM + 0.001, 0.05).map(z => ({z, d: dens(z)}))
+
+// Keeps handle positions when the shading mode changes (the plot is rebuilt then)
+state = ({a: -1, b: 1})
+```
+
+```{ojs}
+//| echo: false
+region = {
+  const {a, b} = ab;
+  const lo = mode === "Below a" ? -Infinity : mode === "Above a" ? a : Math.min(a, b);
+  const hi = mode === "Below a" ? a : mode === "Above a" ? Infinity : Math.max(a, b);
+  const label = mode === "Below a" ? `P(Z < ${fmt(a)})`
+              : mode === "Above a" ? `P(Z > ${fmt(a)})`
+              : `P(${fmt(lo)} < Z < ${fmt(hi)})`;
+  return {label, p: Phi(hi) - Phi(lo)};
+}
+```
+
+```{ojs}
+//| echo: false
+html`<div class="readout">
+  <div>${region.label}<b>${reveal ? region.p.toFixed(4) : "?"}</b></div>
+  <div>Share of total area<b>${reveal ? (100 * region.p).toFixed(1) + "%" : "?"}</b></div>
+</div>`
+```
+
+```{ojs}
+//| echo: false
+viewof ab = {
+  const W = 440, H = 250, m = {l: 14, r: 14, t: 30, b: 40};
+  const thumb = 34;                                   // px, must match the CSS above
+  const x = d3.scaleLinear([-LIM, LIM], [m.l, W - m.r]);
+  const y = d3.scaleLinear([0, 0.41], [H - m.b, m.t + 8]);
+  const base = y(0);
+  const rowY = base - 28;                             // vertical centre of the red dots
+  const keys = mode === "Between a and b" ? ["a", "b"] : ["a"];
+
+  // Wrapper: SVG drawing underneath, native sliders on top
+  const wrap = document.createElement("div");
+  wrap.style.position = "relative";
+  wrap.style.width = `${PLOT_WIDTH}%`;
+  wrap.style.margin = "0 auto";                       // keeps the plot centred
+  wrap.value = {a: state.a, b: state.b};
+
+  const svg = d3.create("svg")
+    .attr("viewBox", [0, 0, W, H])
+    .style("width", "100%").style("display", "block");
+  wrap.appendChild(svg.node());
+
+  const area = d3.area().x(d => x(d.z)).y0(base).y1(d => y(d.d));
+  const line = d3.line().x(d => x(d.z)).y(d => y(d.d));
+  const shade = svg.append("path").attr("fill", "#2b6cb0").attr("fill-opacity", 0.55);
+  svg.append("path").attr("d", line(curve))
+    .attr("fill", "none").attr("stroke", "#222").attr("stroke-width", 1.5);
+  svg.append("g").attr("transform", `translate(0,${base})`)
+    .call(d3.axisBottom(x).tickValues([-3, -2, -1, 0, 1, 2, 3]).tickSizeOuter(0))
+    .attr("font-size", 13);
+
+  // Dashed lines and labels (drawing only; the native sliders take the touches)
+  const markers = svg.selectAll("g.marker").data(keys).join("g")
+    .attr("class", "marker").style("pointer-events", "none");
+  markers.append("line").attr("y1", m.t + 8).attr("y2", rowY)
+    .attr("stroke", "#c53030").attr("stroke-width", 2).attr("stroke-dasharray", "4");
+  const labels = markers.append("text").attr("y", m.t - 6)
+    .attr("text-anchor", "middle").attr("font-size", 15).attr("font-weight", 600)
+    .attr("fill", "#c53030").attr("stroke", "white").attr("stroke-width", 4)
+    .attr("paint-order", "stroke");
+
+  function draw() {
+    const {a, b} = state;
+    const lo = mode === "Below a" ? -Infinity : mode === "Above a" ? a : Math.min(a, b);
+    const hi = mode === "Below a" ? a : mode === "Above a" ? Infinity : Math.max(a, b);
+    const zl = Math.max(-LIM, lo), zh = Math.min(LIM, hi);
+    const pts = zl < zh
+      ? d3.range(0, 101).map(i => { const z = zl + (zh - zl) * i / 100; return {z, d: dens(z)}; })
+      : [];
+    shade.attr("d", area(pts));
+    markers.attr("transform", key => `translate(${x(state[key])},0)`);
+    labels.text(key => `${key} = ${fmt(state[key])}`)
+      .attr("x", key => {                       // keep labels inside the plot
+        const px = x(state[key]);
+        return Math.max(34 - px, Math.min(W - 34 - px, 0));
+      });
+  }
+
+  // One native range input per handle, positioned so the thumb centre
+  // lines up with the z-axis of the plot
+  keys.forEach(k => {
+    const el = document.createElement("input");
+    el.type = "range";
+    el.className = "zslider";
+    el.min = -LIM; el.max = LIM; el.step = 0.05;
+    el.value = state[k];
+    el.setAttribute("aria-label", `Handle ${k}`);
+    el.style.left  = `calc(${(m.l / W) * 100}% - ${thumb / 2}px)`;
+    el.style.width = `calc(${((W - m.l - m.r) / W) * 100}% + ${thumb}px)`;
+    el.style.top   = `calc(${(rowY / H) * 100}% - ${thumb / 2}px)`;
+    el.addEventListener("input", () => {
+      state[k] = +el.value;
+      wrap.value = {a: state.a, b: state.b};   // set before the event reaches Observable
+      draw();
+    });
+    wrap.appendChild(el);
+  });
+
+  draw();
+  return wrap;
+}
+```
+
+```{ojs}
+//| echo: false
+viewof mode = Inputs.radio(["Below a", "Above a", "Between a and b"],
+  {value: "Between a and b", label: "Shade"})
+viewof reveal = Inputs.toggle({label: "Show exact probability", value: false})
+```
+
+<small>The curve is the standard normal (mean 0, standard deviation 1). The total area under it is 1.</small>
+
+<small style="color:#888">Version 5</small>
